@@ -202,11 +202,15 @@ jobs:
       # 需在代码仓 Secrets 配置 CLOUDFLARE_API_TOKEN 与 CLOUDFLARE_ACCOUNT_ID。
       # ───────────────────────────────────────────────────────────────────────
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=lunaspica --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # npx 独立安装 wrangler，避开项目 pnpm 的 onlyBuiltDependencies 限制
+          # （wrangler-action 内部用 pnpm add，workerd 的构建脚本被忽略会退出 1）
+          npx --yes wrangler@4 pages deploy dist \
+            --project-name=lunaspica --branch=main
 
       # 变体 A：Vercel（关闭 Vercel 的 Git 自动构建，改由 Actions 交付产物）
       # - name: Deploy to Vercel
