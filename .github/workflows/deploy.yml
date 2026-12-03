@@ -80,15 +80,22 @@ jobs:
       - name: Checkout theme
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
+      # 手动 checkout 而非 actions/checkout：内容仓使用 SHA-256 object format，
+      # GitHub Actions runner 的 actions/checkout 默认以 SHA-1 初始化仓库，
+      # 会报 "mismatched algorithms: client sha1; server sha256"。
+      # 这里用 git init --object-format=sha256 显式匹配服务端格式。
       - name: Checkout content
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: ${{ env.CONTENT_REPOSITORY }}
-          ref: ${{ steps.target.outputs.ref }}
-          path: ${{ env.CONTENT_WORKING_COPY }}
-          # 内容仓公开时可以删掉 token 一行。
-          token: ${{ secrets.CONTENT_REPO_TOKEN }}
-          persist-credentials: false
+        env:
+          CONTENT_REPO_TOKEN: ${{ secrets.CONTENT_REPO_TOKEN }}
+          CONTENT_REF: ${{ steps.target.outputs.ref }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${CONTENT_WORKING_COPY}"
+          git -C "${CONTENT_WORKING_COPY}" init --object-format=sha256 -q
+          git -C "${CONTENT_WORKING_COPY}" remote add origin \
+            "https://x-access-token:${CONTENT_REPO_TOKEN}@github.com/${CONTENT_REPOSITORY}.git"
+          git -C "${CONTENT_WORKING_COPY}" fetch --depth=1 origin "${CONTENT_REF}"
+          git -C "${CONTENT_WORKING_COPY}" checkout --detach FETCH_HEAD
 
       - name: Record content commit
         id: content
